@@ -19,7 +19,6 @@ export function loadConfig() {
     sessionSigningSecret: required("SESSION_SIGNING_SECRET"),
     passwordPepper: required("PASSWORD_PEPPER"),
     allowedOrigins: (process.env.ALLOWED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean),
-    nexora: { baseUrl: process.env.NEXORA_BASE_URL?.trim(), serviceToken: process.env.NEXORA_SERVICE_TOKEN?.trim(), tenant: process.env.NEXORA_TENANT?.trim(), callbackId: process.env.NEXORA_CALLBACK_ID?.trim() },
     payment: { provider: process.env.PAYMENT_PROVIDER?.trim(), baseUrl: process.env.PAYMENT_PROVIDER_BASE_URL?.trim(), key: process.env.PAYMENT_PROVIDER_KEY?.trim(), webhookSecret: process.env.PAYMENT_WEBHOOK_SECRET?.trim() },
     notifications: { provider: process.env.NOTIFICATION_PROVIDER?.trim(), url: process.env.NOTIFICATION_PROVIDER_URL?.trim(), token: process.env.NOTIFICATION_PROVIDER_TOKEN?.trim() },
     malwareScanner: { url: process.env.MALWARE_SCANNER_URL?.trim(), token: process.env.MALWARE_SCANNER_TOKEN?.trim() },

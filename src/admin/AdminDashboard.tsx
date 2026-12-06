@@ -241,24 +241,14 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
       setToast(result.message || "CONFIGURATION_REQUIRED");
       return;
     }
-    const payload = {
-      protocol: result.data.protocol,
-      version: result.data.version,
-      tenant: result.data.tenant,
-      enrollmentId: result.data.enrollmentId,
-      nonce: result.data.nonce,
-      token: result.data.token,
-      callback: result.data.callback,
-      expiresAt: result.data.expiresAt,
-    };
     try {
-      const dataUrl = await QRCode.toDataURL(JSON.stringify(payload));
+      const dataUrl = await QRCode.toDataURL(result.data.otpauthUri);
       setEnrollmentQrDataUrl(dataUrl);
     } catch {
       setEnrollmentQrDataUrl(null);
     }
     setEnrollment({ enrollmentId: result.data.enrollmentId, expiresAt: result.data.expiresAt, state: "PENDING" });
-    setEnrollmentQrToken(result.data.token);
+    setEnrollmentQrToken(result.data.manualEntryKey);
   }
 
   async function handleRegenerateRecoveryCodes() {
@@ -545,7 +535,7 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
             </div>
             <h2 className="text-base font-bold text-slate-900 text-center mb-1">Authenticator Code</h2>
             <p className="text-xs text-slate-500 text-center mb-6 leading-relaxed">
-              Open your NEXORA Authenticator app and enter the current 6-digit time-based code for DigiSeva Admin.
+              Open your authenticator app (Google Authenticator, Authy, etc.) and enter the current 6-digit code for DigiSeva Admin.
             </p>
 
             <form onSubmit={handleOTP} className="space-y-4">
@@ -1257,7 +1247,7 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
               <div className="space-y-4">
                 {([
                   ["Admin Authentication", "Backend API", "Password verification and challenge issuance are server-side.", true],
-                  ["Two-Factor Auth (TOTP)", "Backend API", "NEXORA verification is server-side; activation still requires configured NEXORA service.", true],
+                  ["Two-Factor Auth (TOTP)", "Backend API", "Standard TOTP, verified server-side, compatible with any authenticator app.", true],
                   ["Session Management", "HttpOnly cookie", "Sessions are persisted server-side and revocable through the Security Center API.", true],
                   ["Password Security", "Server-side", "bcrypt hashing and peppered verification are kept outside the frontend.", true],
                   ["Document Privacy", "Architecture ready", "Documents must be served via private signed URLs. Connect to S3-compatible storage.", false],
@@ -1292,17 +1282,17 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                   <p className="text-xs text-slate-500">Expires {new Date(enrollment.expiresAt).toLocaleString()}</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-                      <p className="text-xs font-bold text-slate-700 mb-2">Approved NEXORA payload</p>
+                      <p className="text-xs font-bold text-slate-700 mb-2">Scan with any authenticator app</p>
                       <div className="flex items-center justify-center min-h-[180px] rounded-xl bg-white border border-slate-200">
-                        {enrollmentQrDataUrl ? <img src={enrollmentQrDataUrl} alt="NEXORA enrollment QR" className="w-44 h-44 object-contain" /> : <span className="text-xs text-slate-500">QR unavailable</span>}
+                        {enrollmentQrDataUrl ? <img src={enrollmentQrDataUrl} alt="Authenticator enrollment QR" className="w-44 h-44 object-contain" /> : <span className="text-xs text-slate-500">QR unavailable</span>}
                       </div>
                       <p className="text-[11px] text-slate-500 break-all mt-2">Enrollment ID: {enrollment.enrollmentId}</p>
-                      <p className="text-[11px] text-slate-500 break-all">Token: {enrollmentQrToken ? "opaque token held for enrollment" : "not available"}</p>
-                      <p className="text-[11px] text-slate-400 mt-2">Raw TOTP secrets are never included.</p>
+                      <p className="text-[11px] text-slate-500 break-all">Manual entry key (if you can't scan): {enrollmentQrToken || "not available"}</p>
+                      <p className="text-[11px] text-slate-400 mt-2">This key is shown once. It is never logged or shown again after enrollment.</p>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                       <p className="text-xs font-black uppercase">Scan instructions</p>
-                      <p className="text-xs text-slate-600">Open the NEXORA Authenticator, scan the QR image, then verify the code shown below.</p>
+                      <p className="text-xs text-slate-600">Open Google Authenticator, Authy, or any TOTP app, scan the QR image (or enter the manual key), then verify the code shown below.</p>
                       <div className="flex gap-2"><input value={enrollmentOtp} onChange={(event) => setEnrollmentOtp(event.target.value)} placeholder="6-digit TOTP" inputMode="numeric" maxLength={6} className="border border-slate-200 rounded-xl px-3 py-2 text-sm" /><button onClick={() => void securityApi.verifyEnrollment(enrollment.enrollmentId, enrollmentOtp).then((result) => { if (result.data) { setEnrollment({ ...enrollment, state: result.data.state }); setEnrollmentOtp(""); } else setToast(result.message || "Verification failed."); })} className="bg-green-600 text-white rounded-xl px-4 py-2 text-sm font-bold">Verify</button></div>
                       <button onClick={() => void securityApi.enrollmentStatus(enrollment.enrollmentId).then((result) => result.data && setEnrollment({ ...enrollment, state: result.data.state, expiresAt: result.data.expiresAt }))} className="text-xs font-bold text-blue-700">Refresh enrollment state</button>
                       <div className="text-xs text-slate-500">State: {enrollment.state || "PENDING"}</div>

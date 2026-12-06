@@ -211,6 +211,13 @@ const COLLECTIONS = [
     attributes: [str("component"), str("status"), dt("checkedAt"), int("latencyMs", { required: false }), bigstr("details", { required: false })],
     indexes: [idx("uniq_component_checkedAt", IndexType.Unique, ["component", "checkedAt"])],
   },
+  // --- Not in APPWRITE_SCHEMA.md, but required by backend/src/functions/nexora.ts (standard TOTP enrollment) ---
+  {
+    id: "nexora_enrollments",
+    name: "Nexora Enrollments",
+    attributes: [str("enrollmentId"), str("targetAdmin"), str("secretEncrypted", 512), str("state"), dt("createdAt"), dt("expiresAt"), dt("usedAt", { required: false })],
+    indexes: [idx("uniq_enrollmentId", IndexType.Unique, ["enrollmentId"]), idx("idx_targetAdmin", IndexType.Key, ["targetAdmin"])],
+  },
   // --- Not in APPWRITE_SCHEMA.md, but required by backend/src/functions/admin.ts (recovery codes) ---
   {
     id: "admin_recovery_codes",

@@ -1,5 +1,5 @@
 import { login, logout, session, verifyTotpLogin } from "./auth.js";
-import { createEnrollment, callback, cancelEnrollment, getEnrollment, verifyEnrollment, revokeNexora, reEnrollNexora } from "./nexora.js";
+import { createEnrollment, cancelEnrollment, getEnrollment, verifyEnrollment, revokeNexora, reEnrollNexora } from "./nexora.js";
 import { createPayment, webhook } from "./payments.js";
 import { createApplication, getApplication, track } from "./applications.js";
 import { upload } from "./documents.js";
@@ -38,7 +38,6 @@ export async function route(request: HttpRequest): Promise<HttpResponse> {
     if (request.path === "/api/admin/nexora/enrollments" && request.method === "POST") return await createEnrollment(request);
     if (request.path === "/api/admin/nexora/revoke" && request.method === "POST") return await revokeNexora(request);
     if (request.path === "/api/admin/nexora/re-enroll" && request.method === "POST") return await reEnrollNexora(request);
-    if (request.path === "/api/admin/nexora/callback" && request.method === "POST") return await callback(request);
     const enrollment = request.path.match(/^\/api\/admin\/nexora\/enrollments\/([^/]+)$/);
     const enrollmentAction = request.path.match(/^\/api\/admin\/nexora\/enrollments\/([^/]+)\/(verify|cancel)$/);
     if (enrollment && request.method === "GET") return await getEnrollment(request, decodeURIComponent(enrollment[1]));
