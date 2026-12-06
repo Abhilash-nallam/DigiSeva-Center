@@ -5,7 +5,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx src/shared/security.test.ts && tsx src/shared/rbac.test.ts"
+    "test": "tsx src/shared/security.test.ts && tsx src/shared/rbac.test.ts",
+    "provision": "node scripts/provision-appwrite.mjs",
+    "seed:rbac": "node scripts/seed-rbac.mjs"
   },
   "dependencies": {
     "node-appwrite": "17.0.0",
