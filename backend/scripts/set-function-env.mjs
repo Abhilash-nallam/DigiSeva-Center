@@ -57,8 +57,12 @@ async function main() {
     }
     const current = existing.variables.find((v) => v.key === key);
     if (current) {
-      await functions.updateVariable(FUNCTION_ID, current.$id, key, value, secret);
-      console.log(`  updated: ${key}`);
+      // Appwrite rejects flipping an existing variable from secret -> non-secret
+      // ("Secret variables cannot be marked as non-secret"). Once a variable is
+      // secret, leave it secret; never downgrade it on update.
+      const keepSecret = current.secret || secret;
+      await functions.updateVariable(FUNCTION_ID, current.$id, key, value, keepSecret);
+      console.log(`  updated: ${key}${current.secret && !secret ? " (kept as secret -- was already secret)" : ""}`);
     } else {
       await functions.createVariable(FUNCTION_ID, key, value, secret);
       console.log(`  created: ${key}`);
