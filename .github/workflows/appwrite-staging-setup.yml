@@ -1,0 +1,82 @@
+name: Appwrite staging setup
+
+# Manual-only. This touches your live staging Appwrite project, so it never
+# runs automatically on push/PR -- only when you click "Run workflow" and
+# type the confirmation phrase below.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "provision-staging" to proceed'
+        required: true
+      run_provision:
+        description: "Create/verify all database collections, attributes, indexes"
+        type: boolean
+        default: true
+      run_seed_rbac:
+        description: "Seed admin_roles / admin_permissions defaults"
+        type: boolean
+        default: true
+      run_set_function_env:
+        description: "Push secrets onto the digiseva-api Function"
+        type: boolean
+        default: true
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    if: inputs.confirm == 'provision-staging'
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
+      APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
+      APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+      APPWRITE_DATABASE_ID: ${{ secrets.APPWRITE_DATABASE_ID }}
+      APPWRITE_DOCUMENTS_BUCKET_ID: ${{ secrets.APPWRITE_DOCUMENTS_BUCKET_ID }}
+      APPWRITE_FUNCTION_ID: ${{ secrets.APPWRITE_FUNCTION_ID }}
+      SESSION_SIGNING_SECRET: ${{ secrets.SESSION_SIGNING_SECRET }}
+      PASSWORD_PEPPER: ${{ secrets.PASSWORD_PEPPER }}
+      NEXORA_SECRET_ENCRYPTION_KEY: ${{ secrets.NEXORA_SECRET_ENCRYPTION_KEY }}
+      ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Type-check and run backend unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Provision Appwrite collections/attributes/indexes
+        if: inputs.run_provision == 'true'
+        run: npm run provision
+
+      - name: Seed RBAC defaults (admin_roles / admin_permissions)
+        if: inputs.run_seed_rbac == 'true'
+        run: npm run seed:rbac
+
+      - name: Push secrets onto the digiseva-api Function
+        if: inputs.run_set_function_env == 'true'
+        run: npm run set:function-env
+
+      - name: Summary
+        run: |
+          echo "### Appwrite staging setup complete" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Provisioned: ${{ inputs.run_provision }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- RBAC seeded: ${{ inputs.run_seed_rbac }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Function env pushed: ${{ inputs.run_set_function_env }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Next: in the Appwrite console, redeploy (or Activate the latest deployment of) the digiseva-api Function so it picks up the new variables." >> "$GITHUB_STEP_SUMMARY"
