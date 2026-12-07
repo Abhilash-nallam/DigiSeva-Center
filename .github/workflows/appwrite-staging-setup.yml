@@ -63,6 +63,10 @@ jobs:
         if: inputs.run_provision
         run: npm run provision
 
+      - name: Fix any pre-existing schema mismatches
+        if: inputs.run_provision
+        run: npm run fix:schema
+
       - name: Seed RBAC defaults (admin_roles / admin_permissions)
         if: inputs.run_seed_rbac
         run: npm run seed:rbac

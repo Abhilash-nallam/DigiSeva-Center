@@ -8,15 +8,7 @@
  * Run after scripts/provision-appwrite.mjs, with the same env vars.
  */
 import { Client, Databases, Query, ID } from "node-appwrite";
-
-function env(name) {
-  const value = process.env[name]?.trim();
-  if (!value) {
-    console.error(`Missing required env var: ${name}`);
-    process.exit(1);
-  }
-  return value;
-}
+import { env } from "./appwrite-helpers.mjs";
 
 const ENDPOINT = env("APPWRITE_ENDPOINT");
 const PROJECT_ID = env("APPWRITE_PROJECT_ID");
