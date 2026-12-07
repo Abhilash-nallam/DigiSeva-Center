@@ -60,15 +60,15 @@ jobs:
           npm test
 
       - name: Provision Appwrite collections/attributes/indexes
-        if: inputs.run_provision == 'true'
+        if: inputs.run_provision
         run: npm run provision
 
       - name: Seed RBAC defaults (admin_roles / admin_permissions)
-        if: inputs.run_seed_rbac == 'true'
+        if: inputs.run_seed_rbac
         run: npm run seed:rbac
 
       - name: Push secrets onto the digiseva-api Function
-        if: inputs.run_set_function_env == 'true'
+        if: inputs.run_set_function_env
         run: npm run set:function-env
 
       - name: Summary
