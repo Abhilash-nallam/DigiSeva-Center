@@ -155,6 +155,11 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
   const [enrollment, setEnrollment] = useState<{ enrollmentId: string; expiresAt: string; state?: string } | null>(null);
   const [enrollmentQrToken, setEnrollmentQrToken] = useState("");
   const [enrollmentQrDataUrl, setEnrollmentQrDataUrl] = useState<string | null>(null);
+  // First-login bootstrap: shown when login() reports no admin anywhere has
+  // an active authenticator yet, so this login must set one up before it
+  // can finish.
+  const [loginBootstrapQr, setLoginBootstrapQr] = useState<{ dataUrl: string | null; manualKey: string } | null>(null);
+  const [loginRecoveryCodes, setLoginRecoveryCodes] = useState<string[] | null>(null);
   const [enrollmentOtp, setEnrollmentOtp] = useState("");
   const [admins, setAdmins] = useState<AdminSummary[]>([]);
   const [adminForm, setAdminForm] = useState({ email: "", password: "", role: "OPERATIONS_ADMIN" });
@@ -215,6 +220,13 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
     const result = await adminAuth.login(username, password);
     setLoginLoading(false);
     if (result.success) {
+      if (result.bootstrapEnrollment && result.otpauthUri && result.manualEntryKey) {
+        let dataUrl: string | null = null;
+        try { dataUrl = await QRCode.toDataURL(result.otpauthUri); } catch { dataUrl = null; }
+        setLoginBootstrapQr({ dataUrl, manualKey: result.manualEntryKey });
+      } else {
+        setLoginBootstrapQr(null);
+      }
       setAuthStep("otp");
     } else {
       setLoginErr(result.error ?? "Login failed. Please check your credentials.");
@@ -229,6 +241,9 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
     setLoginLoading(false);
     if (result.success) {
       adminAuth.saveSession();
+      if (result.recoveryCodes && result.recoveryCodes.length > 0) {
+        setLoginRecoveryCodes(result.recoveryCodes);
+      }
       setAuthStep("authenticated");
     } else {
       setLoginErr(result.error ?? "Invalid authenticator code.");
@@ -533,10 +548,27 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
             <div className="w-14 h-14 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-4">
               <Smartphone size={24} className="text-blue-600" />
             </div>
-            <h2 className="text-base font-bold text-slate-900 text-center mb-1">Authenticator Code</h2>
+            <h2 className="text-base font-bold text-slate-900 text-center mb-1">
+              {loginBootstrapQr ? "Set Up Your Authenticator" : "Authenticator Code"}
+            </h2>
             <p className="text-xs text-slate-500 text-center mb-6 leading-relaxed">
-              Open your authenticator app (Google Authenticator, Authy, etc.) and enter the current 6-digit code for DigiSeva Admin.
+              {loginBootstrapQr
+                ? "This is your first login, so no authenticator is set up yet. Scan this QR with any authenticator app (Google Authenticator, Authy, etc.), then enter the 6-digit code it shows to finish setup."
+                : "Open your authenticator app (Google Authenticator, Authy, etc.) and enter the current 6-digit code for DigiSeva Admin."}
             </p>
+
+            {loginBootstrapQr && (
+              <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
+                {loginBootstrapQr.dataUrl ? (
+                  <img src={loginBootstrapQr.dataUrl} alt="Authenticator setup QR" className="w-40 h-40 object-contain mx-auto mb-3" />
+                ) : (
+                  <p className="text-xs text-red-600 mb-3">QR image unavailable — use the manual key below.</p>
+                )}
+                <p className="text-[11px] text-slate-500">Can't scan? Enter this key manually:</p>
+                <p className="text-[11px] font-mono text-slate-700 break-all mt-1">{loginBootstrapQr.manualKey}</p>
+                <p className="text-[10px] text-slate-400 mt-2">Shown once. It will not be shown again after setup.</p>
+              </div>
+            )}
 
             <form onSubmit={handleOTP} className="space-y-4">
               <input type="text" inputMode="numeric" maxLength={6} value={otp}
@@ -553,15 +585,50 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
               <button type="submit" disabled={otp.length !== 6 || loginLoading}
                 className="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl hover:bg-blue-700 transition-all text-sm disabled:opacity-50 flex items-center justify-center gap-2">
                 {loginLoading ? <RefreshCw size={14} className="animate-spin" /> : null}
-                {loginLoading ? "Verifying…" : "Verify & Sign In"}
+                {loginLoading ? "Verifying…" : loginBootstrapQr ? "Activate & Sign In" : "Verify & Sign In"}
               </button>
             </form>
           </div>
 
-          <button onClick={() => { setAuthStep("credentials"); setLoginErr(""); setOtp(""); }}
+          <button onClick={() => { setAuthStep("credentials"); setLoginErr(""); setOtp(""); setLoginBootstrapQr(null); }}
             className="flex items-center gap-1.5 text-slate-500 hover:text-white text-xs mx-auto mt-5 transition-colors">
             <ArrowLeft size={12} />Back
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loginRecoveryCodes) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4" style={{ fontFamily: "'Inter', sans-serif" }}>
+        <div className="w-full max-w-sm">
+          <div className="flex items-center gap-2.5 justify-center mb-8">
+            <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/30">
+              <KeyRound size={18} className="text-white" />
+            </div>
+            <span className="text-xl font-bold text-white" style={{ fontFamily: "'Sora', sans-serif" }}>Save Your Recovery Codes</span>
+          </div>
+          <div className="bg-white rounded-2xl shadow-2xl p-7">
+            <p className="text-xs text-slate-500 text-center mb-4 leading-relaxed">
+              If you lose access to your authenticator app, these one-time codes are the only way back in. Each works once. Save them somewhere safe now — they will not be shown again.
+            </p>
+            <div className="grid grid-cols-2 gap-2 mb-5">
+              {loginRecoveryCodes.map((code) => (
+                <div key={code} className="font-mono text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-center text-slate-700">{code}</div>
+              ))}
+            </div>
+            <button
+              onClick={() => { void navigator.clipboard?.writeText(loginRecoveryCodes.join("\n")).catch(() => {}); }}
+              className="w-full border border-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs mb-2 hover:bg-slate-50 transition-all">
+              Copy all codes
+            </button>
+            <button
+              onClick={() => setLoginRecoveryCodes(null)}
+              className="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl hover:bg-blue-700 transition-all text-sm">
+              I've saved these — Continue
+            </button>
+          </div>
         </div>
       </div>
     );

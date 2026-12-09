@@ -10,7 +10,8 @@
     "check:schema": "node scripts/fix-appwrite-schema.mjs",
     "fix:schema": "FIX=true node scripts/fix-appwrite-schema.mjs",
     "seed:rbac": "node scripts/seed-rbac.mjs",
-    "set:function-env": "node scripts/set-function-env.mjs"
+    "set:function-env": "node scripts/set-function-env.mjs",
+    "bootstrap:admin": "node scripts/bootstrap-admin.mjs"
   },
   "dependencies": {
     "node-appwrite": "17.0.0",

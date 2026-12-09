@@ -24,6 +24,14 @@ export interface AuthResult {
   error?: string;
   adminId?: string;
   role?: "SUPER_ADMIN" | "OPERATIONS_ADMIN";
+  /** Set on login() only when this is the very first Super Admin and no
+   *  authenticator exists anywhere yet -- the admin must scan otpauthUri
+   *  and submit a code via verifyTotp to finish first-time setup. */
+  bootstrapEnrollment?: boolean;
+  otpauthUri?: string;
+  manualEntryKey?: string;
+  /** Set on verifyTotp() only when it just completed a bootstrap enrollment. */
+  recoveryCodes?: string[];
 }
 
 export interface AdminSession {
@@ -43,8 +51,20 @@ async function requestAuth(path: string, body?: object, method = "POST"): Promis
       headers: { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const data = await response.json().catch(() => ({})) as { error?: string; message?: string };
-    return { success: response.ok, error: data.message || data.error, adminId: (data as { adminId?: string }).adminId, role: (data as { role?: "SUPER_ADMIN" | "OPERATIONS_ADMIN" }).role };
+    const data = await response.json().catch(() => ({})) as {
+      error?: string; message?: string; adminId?: string; role?: "SUPER_ADMIN" | "OPERATIONS_ADMIN";
+      bootstrapEnrollment?: boolean; otpauthUri?: string; manualEntryKey?: string; recoveryCodes?: string[];
+    };
+    return {
+      success: response.ok,
+      error: data.message || data.error,
+      adminId: data.adminId,
+      role: data.role,
+      bootstrapEnrollment: data.bootstrapEnrollment,
+      otpauthUri: data.otpauthUri,
+      manualEntryKey: data.manualEntryKey,
+      recoveryCodes: data.recoveryCodes,
+    };
   } catch {
     return { success: false, error: "Authentication service is unavailable." };
   }

@@ -22,9 +22,10 @@ secret**. Add each of these:
 | `PASSWORD_PEPPER` | Generate the same way — must be a **different** random value |
 | `NEXORA_SECRET_ENCRYPTION_KEY` | Generate the same way — a **third** different random value |
 | `ALLOWED_ORIGINS` | Your frontend's URL(s), comma-separated (e.g. the `digiseva-staging-front-end` site URL) |
+| `ADMIN_BOOTSTRAP_EMAIL` | The email for your first Super Admin login. Only needed if you'll check "Bootstrap first Super Admin". |
+| `ADMIN_BOOTSTRAP_PASSWORD` | A password (12+ characters) for that account. **Must be a secret, not typed into the workflow's input box** — GitHub masks secrets in logs, it does not mask `workflow_dispatch` input values, and this repo is public. |
 
-Each of the three generated secrets must be unique — never reuse one value
-for more than one of them.
+Each of the three generated secrets (`SESSION_SIGNING_SECRET`, `PASSWORD_PEPPER`, `NEXORA_SECRET_ENCRYPTION_KEY`) must be unique — never reuse one value for more than one of them.
 
 ## 2. Run the workflow
 
@@ -54,7 +55,23 @@ deployment automatically. In the Appwrite console → **Functions** →
 `digiseva-api` → **Deployments**, click **Redeploy** (or **Activate** on
 the latest deployment) so it picks up the new environment variables.
 
-## 4. Re-running later
+## 4. First login (authenticator setup)
+
+If you checked "Bootstrap first Super Admin", that step only creates the
+account with an email/password — it deliberately never generates or prints
+a TOTP secret, since this repo is public and nothing secret should go into
+a public Actions log.
+
+Instead: open your frontend's admin login page and sign in with the email
+and password you put in `ADMIN_BOOTSTRAP_EMAIL`/`ADMIN_BOOTSTRAP_PASSWORD`.
+Because no admin anywhere has an active authenticator yet, the login
+screen will show a QR code — scan it with any authenticator app (Google
+Authenticator, Authy, etc.), enter the 6-digit code, and you're in. Save
+the recovery codes shown right after. This bootstrap path only works once,
+for the first Super Admin; every other admin gets enrolled normally by an
+existing Super Admin from inside the dashboard.
+
+## 5. Re-running later
 
 The workflow is idempotent for provisioning and RBAC seeding — safe to
 run again after pulling new backend code. Uncheck "Push function env" on

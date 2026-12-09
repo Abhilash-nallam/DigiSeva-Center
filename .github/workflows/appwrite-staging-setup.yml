@@ -21,6 +21,10 @@ on:
         description: "Push secrets onto the digiseva-api Function"
         type: boolean
         default: true
+      run_bootstrap_admin:
+        description: "Create/update the first Super Admin (needs ADMIN_BOOTSTRAP_EMAIL/PASSWORD secrets below)"
+        type: boolean
+        default: false
 
 jobs:
   setup:
@@ -40,6 +44,12 @@ jobs:
       PASSWORD_PEPPER: ${{ secrets.PASSWORD_PEPPER }}
       NEXORA_SECRET_ENCRYPTION_KEY: ${{ secrets.NEXORA_SECRET_ENCRYPTION_KEY }}
       ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+      # Only read by the bootstrap-admin step. Must be repo SECRETS (not
+      # workflow_dispatch inputs) -- GitHub masks secret values in logs,
+      # it does not mask typed workflow_dispatch input values, and this
+      # repo is public.
+      ADMIN_BOOTSTRAP_EMAIL: ${{ secrets.ADMIN_BOOTSTRAP_EMAIL }}
+      ADMIN_BOOTSTRAP_PASSWORD: ${{ secrets.ADMIN_BOOTSTRAP_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -75,6 +85,10 @@ jobs:
         if: inputs.run_set_function_env
         run: npm run set:function-env
 
+      - name: Bootstrap first Super Admin
+        if: inputs.run_bootstrap_admin
+        run: npm run bootstrap:admin
+
       - name: Summary
         run: |
           echo "### Appwrite staging setup complete" >> "$GITHUB_STEP_SUMMARY"
@@ -82,5 +96,6 @@ jobs:
           echo "- Provisioned: ${{ inputs.run_provision }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- RBAC seeded: ${{ inputs.run_seed_rbac }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Function env pushed: ${{ inputs.run_set_function_env }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Admin bootstrapped: ${{ inputs.run_bootstrap_admin }}" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Next: in the Appwrite console, redeploy (or Activate the latest deployment of) the digiseva-api Function so it picks up the new variables." >> "$GITHUB_STEP_SUMMARY"
