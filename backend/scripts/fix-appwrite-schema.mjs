@@ -22,7 +22,7 @@
 
 import { Client, Databases } from "node-appwrite";
 import { COLLECTIONS } from "./appwrite-schema.mjs";
-import { env, createAttribute, waitForAttributesReady, waitForAttributeGone, appwriteTypeFor } from "./appwrite-helpers.mjs";
+import { env, createAttribute, waitForAttributesReady, waitForAttributeGone, appwriteTypeFor, updateAttributeRequired } from "./appwrite-helpers.mjs";
 
 const ENDPOINT = env("APPWRITE_ENDPOINT");
 const PROJECT_ID = env("APPWRITE_PROJECT_ID");
@@ -56,9 +56,11 @@ async function main() {
         continue;
       }
       const expectedType = appwriteTypeFor(expected.kind);
+      const expectedRequired = expected.required ?? true;
+
       if (found.type !== expectedType) {
         mismatchCount += 1;
-        console.log(`  ${col.id}.${expected.key}: MISMATCH -- is "${found.type}", should be "${expectedType}"`);
+        console.log(`  ${col.id}.${expected.key}: TYPE MISMATCH -- is "${found.type}", should be "${expectedType}"`);
         if (FIX) {
           console.log(`    deleting ${col.id}.${expected.key} ...`);
           await databases.deleteAttribute(DATABASE_ID, col.id, expected.key);
@@ -66,6 +68,15 @@ async function main() {
           console.log(`    recreating ${col.id}.${expected.key} as ${expectedType} ...`);
           await createAttribute(databases, DATABASE_ID, col.id, expected);
           await waitForAttributesReady(databases, DATABASE_ID, col.id);
+        }
+        continue; // if the type was wrong, required will be re-checked (correctly) on the next run after recreation
+      }
+
+      if (Boolean(found.required) !== expectedRequired) {
+        mismatchCount += 1;
+        console.log(`  ${col.id}.${expected.key}: REQUIRED MISMATCH -- is "${found.required}", should be "${expectedRequired}"`);
+        if (FIX) {
+          await updateAttributeRequired(databases, DATABASE_ID, col.id, expected, expectedRequired);
         }
       }
     }

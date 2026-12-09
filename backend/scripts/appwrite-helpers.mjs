@@ -89,3 +89,29 @@ export async function createIndex(databases, databaseId, collectionId, index) {
 export function appwriteTypeFor(kind) {
   return kind; // our kind names (string/integer/boolean/datetime) already match Appwrite's own.
 }
+
+/**
+ * Updates just the required/optional flag on an attribute, in place --
+ * unlike a type change, Appwrite supports this without deleting the
+ * attribute (no data loss).
+ */
+export async function updateAttributeRequired(databases, databaseId, collectionId, attr, required) {
+  const label = `${collectionId}.${attr.key} required -> ${required}`;
+  switch (attr.kind) {
+    case "string":
+      await databases.updateStringAttribute(databaseId, collectionId, attr.key, required, undefined, attr.size);
+      break;
+    case "integer":
+      await databases.updateIntegerAttribute(databaseId, collectionId, attr.key, required);
+      break;
+    case "boolean":
+      await databases.updateBooleanAttribute(databaseId, collectionId, attr.key, required);
+      break;
+    case "datetime":
+      await databases.updateDatetimeAttribute(databaseId, collectionId, attr.key, required);
+      break;
+    default:
+      throw new Error(`Unknown attribute kind: ${attr.kind}`);
+  }
+  console.log(`  ok: ${label}`);
+}
