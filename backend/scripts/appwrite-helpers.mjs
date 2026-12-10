@@ -97,18 +97,23 @@ export function appwriteTypeFor(kind) {
  */
 export async function updateAttributeRequired(databases, databaseId, collectionId, attr, required) {
   const label = `${collectionId}.${attr.key} required -> ${required}`;
+  // The SDK's update*Attribute methods throw client-side on a literal
+  // "undefined" xdefault regardless of `required` -- despite the type
+  // signature marking it optional. Always pass an explicit null (no
+  // default value either way) to satisfy that check.
+  const xdefault = null;
   switch (attr.kind) {
     case "string":
-      await databases.updateStringAttribute(databaseId, collectionId, attr.key, required, undefined, attr.size);
+      await databases.updateStringAttribute(databaseId, collectionId, attr.key, required, xdefault, attr.size);
       break;
     case "integer":
-      await databases.updateIntegerAttribute(databaseId, collectionId, attr.key, required);
+      await databases.updateIntegerAttribute(databaseId, collectionId, attr.key, required, xdefault);
       break;
     case "boolean":
-      await databases.updateBooleanAttribute(databaseId, collectionId, attr.key, required);
+      await databases.updateBooleanAttribute(databaseId, collectionId, attr.key, required, xdefault);
       break;
     case "datetime":
-      await databases.updateDatetimeAttribute(databaseId, collectionId, attr.key, required);
+      await databases.updateDatetimeAttribute(databaseId, collectionId, attr.key, required, xdefault);
       break;
     default:
       throw new Error(`Unknown attribute kind: ${attr.kind}`);
