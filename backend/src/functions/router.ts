@@ -6,12 +6,12 @@ import { upload } from "./documents.js";
 import { health } from "./health.js";
 import { createAdmin, disableAdmin, enableAdmin, getAdmin, getRole, listAdmins, listAdminSessions, listRoles, patchAdmin, patchRolePermissions, recover, recoveryStatus, regenerateRecoveryCodes, revokeAdminSession, revokeAdminSessions, revokeOtherAdminSessions } from "./admin.js";
 import { auditEvents, revokeCurrent, revokeOthers, securityOverview } from "./securityCenter.js";
-import { handleError, json, parseJson, type HttpRequest, type HttpResponse, cookieValue } from "../shared/http.js";
-import { loadConfig } from "../shared/config.js";
+import { handleError, json, parseJson, corsHeaders, type HttpRequest, type HttpResponse, cookieValue } from "../shared/http.js";
+import { loadConfig, getAllowedOrigins } from "../shared/config.js";
 
 function requestFrom(input: { method: string; path: string; headers: Headers; bodyRaw?: string }): HttpRequest { const cookieHeader = input.headers.get("cookie") || ""; const cookies = Object.fromEntries(cookieHeader.split(";").map((part) => part.trim().split("=")).filter(([key, value]) => key && value)); return { method: input.method, path: input.path, headers: input.headers, rawBody: input.bodyRaw, body: parseJson(input.bodyRaw), cookies }; }
 
-export async function route(request: HttpRequest): Promise<HttpResponse> {
+async function dispatch(request: HttpRequest): Promise<HttpResponse> {
   try {
     if (request.path === "/health" && request.method === "GET") return health();
     if (request.path === "/api/admin/auth/login" && request.method === "POST") return await login(request);
@@ -51,6 +51,22 @@ export async function route(request: HttpRequest): Promise<HttpResponse> {
     if (request.path === "/api/documents" && request.method === "POST") return await upload(request);
     return json(404, { error: "NOT_FOUND", message: "Route not found." });
   } catch (error) { return handleError(error); }
+}
+
+export async function route(request: HttpRequest): Promise<HttpResponse> {
+  const origin = request.headers.get("origin");
+  const cors = corsHeaders(origin, getAllowedOrigins());
+
+  if (request.method === "OPTIONS") {
+    return {
+      status: 204,
+      headers: { ...cors, "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization" },
+      body: null,
+    };
+  }
+
+  const response = await dispatch(request);
+  return { ...response, headers: { ...cors, ...response.headers } };
 }
 
 export default async function appwriteEntry({ req, res }: { req: { method: string; path: string; headers: Record<string, string>; bodyRaw?: string }; res: { status: (code: number) => { json: (body: unknown, headers?: Record<string, string>) => unknown } } }) {
